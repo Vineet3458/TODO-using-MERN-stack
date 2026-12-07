@@ -25,9 +25,15 @@ const allowedOrigins = new Set([
   ...configuredOrigins
 ]);
 
+const vercelPreviewRegex = /^https:\/\/todo-using-mern-stack(?:-[a-z0-9-]+)?\.vercel\.app$/i;
+
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.has(origin.replace(/\/+$/, ''))) {
+    if (!origin) {
+      return callback(null, true);
+    }
+    const normalizedOrigin = origin.replace(/\/+$/, '');
+    if (allowedOrigins.has(normalizedOrigin) || vercelPreviewRegex.test(normalizedOrigin)) {
       return callback(null, true);
     }
     return callback(new Error('Not allowed by CORS'));
@@ -36,6 +42,19 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+
+// Root route
+app.get('/', (req, res) => {
+  res.json({
+    status: 'OK',
+    message: 'Daily Todo Tracker API is running',
+    endpoints: {
+      health: '/api/health',
+      todos: '/api/todos',
+      stats: '/api/todos/stats'
+    }
+  });
+});
 
 // Routes
 app.use('/api/todos', todoRoutes);
@@ -55,6 +74,10 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+module.exports = app;

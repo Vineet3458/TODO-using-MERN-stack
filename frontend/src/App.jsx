@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Calendar, TrendingUp, Check } from 'lucide-react';
-import { todoAPI } from './services/api';
+import { todoAPI, API_URL } from './services/api';
 import TodoForm from './components/TodoForm';
 import TodoList from './components/TodoList';
 import StatsCard from './components/StatsCard';
@@ -100,7 +100,8 @@ function App() {
           <h2 className="text-xl font-bold text-red-600 mb-2">Connection Error</h2>
           <p className="text-gray-700 mb-4">{error}</p>
           <p className="text-sm text-gray-600">
-            Make sure your backend is running on <code className="bg-gray-100 px-2 py-1 rounded">http://localhost:5000</code>
+            Make sure your backend is running and reachable at{' '}
+            <code className="bg-gray-100 px-2 py-1 rounded break-all">{API_URL}</code>
           </p>
           <button
             type="button"
