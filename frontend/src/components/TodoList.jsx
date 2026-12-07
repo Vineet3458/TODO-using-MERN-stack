@@ -11,9 +11,9 @@ const TodoList = ({ todos, view, onToggle, onDelete }) => {
   return (
     <div className="bg-white rounded-lg shadow-lg p-6">
       <h2 className="text-xl font-bold text-gray-800 mb-4">
-        {viewTitles[view]}
+        {viewTitles[view] || 'Tasks'}
       </h2>
-      
+
       {todos.length === 0 ? (
         <p className="text-gray-500 text-center py-8">
           No tasks yet. Add one to get started!

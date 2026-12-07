@@ -7,14 +7,16 @@ const StatsCard = ({ title, value, icon: Icon, color }) => {
     orange: 'text-orange-600'
   };
 
+  const colorClass = colorClasses[color] || colorClasses.purple;
+
   return (
     <div className="bg-white rounded-lg shadow p-4">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-gray-600 text-sm">{title}</p>
-          <p className={`text-2xl font-bold ${colorClasses[color]}`}>{value}</p>
+          <p className={`text-2xl font-bold ${colorClass}`}>{value}</p>
         </div>
-        <Icon className={colorClasses[color]} size={32} />
+        <Icon className={colorClass} size={32} />
       </div>
     </div>
   );

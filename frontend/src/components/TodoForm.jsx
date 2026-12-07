@@ -4,13 +4,22 @@ import { Plus } from 'lucide-react';
 const TodoForm = ({ onAdd }) => {
   const [text, setText] = useState('');
   const [category, setCategory] = useState('personal');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    const trimmed = text.trim();
+    if (!trimmed || submitting) return;
 
-    onAdd({ text, category, date: new Date() });
-    setText('');
+    setSubmitting(true);
+    try {
+      const ok = await onAdd({ text: trimmed, category, date: new Date() });
+      if (ok !== false) {
+        setText('');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -21,11 +30,13 @@ const TodoForm = ({ onAdd }) => {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Add a new task..."
+          maxLength={500}
           className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
         />
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
+          aria-label="Category"
           className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
         >
           <option value="personal">Personal</option>
@@ -35,7 +46,8 @@ const TodoForm = ({ onAdd }) => {
         </select>
         <button
           type="submit"
-          className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center gap-2 justify-center"
+          disabled={submitting || !text.trim()}
+          className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2 justify-center"
         >
           <Plus size={20} />
           Add

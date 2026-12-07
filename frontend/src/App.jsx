@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Calendar, TrendingUp, Check } from 'lucide-react';
 import { todoAPI } from './services/api';
 import TodoForm from './components/TodoForm';
@@ -8,69 +8,80 @@ import ProgressChart from './components/ProgressChart';
 
 function App() {
   const [todos, setTodos] = useState([]);
-  const [stats, setStats] = useState({ completed: 0, total: 0, streak: 0, progress: [] });
+  const [stats, setStats] = useState({ completed: 0, total: 0, percentage: 0, streak: 0, progress: [] });
   const [view, setView] = useState('today');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState(null);
 
-  useEffect(() => {
-    fetchTodos();
-    fetchStats();
-  }, [view]);
-
-  const fetchTodos = async () => {
+  const fetchTodos = useCallback(async () => {
     try {
       setError(null);
       const response = await todoAPI.getTodos(view);
       setTodos(response.data);
-    } catch (error) {
-      console.error('Error fetching todos:', error);
+    } catch (err) {
+      console.error('Error fetching todos:', err);
       setError('Failed to fetch todos. Make sure the backend is running.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [view]);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       const response = await todoAPI.getStats();
       setStats(response.data);
-    } catch (error) {
-      console.error('Error fetching stats:', error);
+    } catch (err) {
+      console.error('Error fetching stats:', err);
     }
+  }, []);
+
+  useEffect(() => {
+    fetchTodos();
+    fetchStats();
+  }, [fetchTodos, fetchStats]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    fetchTodos();
+    fetchStats();
   };
 
   const handleAddTodo = async (todoData) => {
     try {
+      setActionError(null);
       await todoAPI.createTodo(todoData);
-      fetchTodos();
-      fetchStats();
-    } catch (error) {
-      console.error('Error adding todo:', error);
-      alert('Failed to add todo');
+      await Promise.all([fetchTodos(), fetchStats()]);
+      return true;
+    } catch (err) {
+      console.error('Error adding todo:', err);
+      setActionError('Failed to add todo. Please try again.');
+      return false;
     }
   };
 
   const handleToggleTodo = async (id) => {
+    const todo = todos.find(t => t._id === id);
+    if (!todo) return;
+
     try {
-      const todo = todos.find(t => t._id === id);
+      setActionError(null);
       await todoAPI.updateTodo(id, { completed: !todo.completed });
-      fetchTodos();
-      fetchStats();
-    } catch (error) {
-      console.error('Error toggling todo:', error);
-      alert('Failed to update todo');
+      await Promise.all([fetchTodos(), fetchStats()]);
+    } catch (err) {
+      console.error('Error toggling todo:', err);
+      setActionError('Failed to update todo. Please try again.');
     }
   };
 
   const handleDeleteTodo = async (id) => {
     try {
+      setActionError(null);
       await todoAPI.deleteTodo(id);
-      fetchTodos();
-      fetchStats();
-    } catch (error) {
-      console.error('Error deleting todo:', error);
-      alert('Failed to delete todo');
+      await Promise.all([fetchTodos(), fetchStats()]);
+    } catch (err) {
+      console.error('Error deleting todo:', err);
+      setActionError('Failed to delete todo. Please try again.');
     }
   };
 
@@ -84,15 +95,16 @@ function App() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-50 to-blue-50 flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow-lg p-8 max-w-md">
+      <div className="min-h-screen bg-gradient-to-br from-purple-50 to-blue-50 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full">
           <h2 className="text-xl font-bold text-red-600 mb-2">Connection Error</h2>
           <p className="text-gray-700 mb-4">{error}</p>
           <p className="text-sm text-gray-600">
             Make sure your backend is running on <code className="bg-gray-100 px-2 py-1 rounded">http://localhost:5000</code>
           </p>
-          <button 
-            onClick={() => window.location.reload()} 
+          <button
+            type="button"
+            onClick={handleRetry}
             className="mt-4 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
           >
             Retry
@@ -101,6 +113,10 @@ function App() {
       </div>
     );
   }
+
+  const todayPercentage = stats.total > 0 && Number.isFinite(stats.percentage)
+    ? Math.round(stats.percentage)
+    : 0;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-50 to-blue-50 p-4">
@@ -115,7 +131,7 @@ function App() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           <StatsCard
             title="Today's Progress"
-            value={`${stats.total > 0 ? Math.round(stats.percentage) : 0}%`}
+            value={`${todayPercentage}%`}
             icon={TrendingUp}
             color="purple"
           />
@@ -127,7 +143,7 @@ function App() {
           />
           <StatsCard
             title="Current Streak"
-            value={`${stats.streak} days`}
+            value={`${stats.streak} ${stats.streak === 1 ? 'day' : 'days'}`}
             icon={Calendar}
             color="orange"
           />
@@ -137,6 +153,20 @@ function App() {
         <div className="mb-6">
           <ProgressChart progress={stats.progress} />
         </div>
+
+        {/* Action Error Banner */}
+        {actionError && (
+          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 flex items-center justify-between">
+            <span>{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-sm font-medium underline ml-4"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Add Todo Form */}
         <div className="mb-6">
@@ -148,6 +178,7 @@ function App() {
           {['today', 'week', 'all'].map(v => (
             <button
               key={v}
+              type="button"
               onClick={() => setView(v)}
               className={`px-4 py-2 rounded-lg transition-colors capitalize ${
                 view === v
